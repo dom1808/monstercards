@@ -1,3 +1,4 @@
+import {createRoundMetrics,metricsAvailable} from './round-stats.mjs';
 import {createSetFavoritesController} from './set-favorites.mjs';
 import {createSetFavoritesService} from './set-favorites-sync.mjs';
 import {createCollectionController} from './collection-lists.mjs';
@@ -14,7 +15,7 @@ export function createRuntime({storage,config}){
  if(document.documentElement.dataset.mcpBuild==='developer')throw Error('Dev-Spielstände sind von Konten ausgeschlossen');
  const io=storage.localStorage,selectedKey='mcp_account_selected_v150';let usable=false;try{io?.setItem('mcp_account_probe_v150','1');usable=io?.getItem('mcp_account_probe_v150')==='1';io?.removeItem('mcp_account_probe_v150');}catch{}
  const account=createIntegration({target:config.target||'spark',config:config.firebase,confirmation:config.target==='spark-empty-test'?'LEERE TESTSPIELSTÄNDE':undefined,persistent:usable,deviceStore:io,build:'normal'});
- let view={signedIn:false,selected:false,verified:false,started:false,canWrite:false,name:'Spieler',welcome:false,deletion:false,storageReady:usable,notice:''},prepared=null,catalog=null,driver=null,roundService=null,roundGate=null,roundUid=null;
+ let view={signedIn:false,selected:false,verified:false,started:false,canWrite:false,name:'Spieler',welcome:false,deletion:false,storageReady:usable,notice:''},prepared=null,catalog=null,driver=null,roundService=null,roundGate=null,roundUid=null,metricsGate=null;
  const emit=()=>window.dispatchEvent(new Event('mcp-account-change'));
  let personalController=null,personalUid=null,collectionService=null;
  function personalConnect(){
@@ -46,14 +47,16 @@ export function createRuntime({storage,config}){
  async function sharedWishes(owner){personalConnect();if(!collectionService)throw Error('Wunschfreigaben benötigen ein bestätigtes eigenes Konto');return collectionService.readShared(owner);}
  async function setupRounds(close=false){
   const uid=account.auth.currentUser?.uid;
-  if(config.rounds!==true||account.live||!uid||storage.accountUid!==uid||!view.verified||!view.started||view.deletion){account.roundsEnabled=false;roundService=null;view.rounds=false;view.roundsNotice='Die Sammlerrunde ist nur im bestätigten Kontospiel verfügbar.';return;}
-  if(roundUid!==uid){roundUid=uid;roundGate=null;roundService=null;account.roundsEnabled=false;}
+  if(config.rounds!==true||account.live||!uid||storage.accountUid!==uid||!view.verified||!view.started||view.deletion){account.roundsEnabled=false;account.roundMetrics=null;metricsGate=null;roundService=null;view.rounds=false;view.roundsNotice='Die Sammlerrunde ist nur im bestätigten Kontospiel verfügbar.';return;}
+  if(roundUid!==uid){roundUid=uid;roundGate=null;metricsGate=null;roundService=null;account.roundMetrics=null;account.roundsEnabled=false;}
   if(!roundGate)roundGate=roundAvailable(account).then(enabled=>{if(account.auth.currentUser?.uid!==uid||storage.accountUid!==uid)throw Error('Konto gewechselt');account.roundsEnabled=enabled;view.rounds=enabled;view.roundsNotice=enabled?'':'Sammlerrunde noch nicht freigeschaltet. Packs funktionieren weiterhin; die Monatszählung beginnt mit der Freischaltung.';roundService=enabled?createRoundService(account,{enabled:true}):null;return enabled;}).catch(e=>{roundGate=null;account.roundsEnabled=false;view.rounds=false;view.roundsNotice='Sammlerrunde nicht erreichbar · erneut verbinden';throw e;});
   await roundGate;
+  if(view.rounds&&config.roundStats===true&&catalog?.roundProject&&!storage.prefix.includes('mcp_dev_v1:')&&!(storage.prefix.includes('mcp_v150_stage:')&&account.production)&&!metricsGate){metricsGate=metricsAvailable(account).then(available=>{if(account.auth.currentUser?.uid!==uid||storage.accountUid!==uid)throw Error('Konto gewechselt');account.roundMetrics=available?createRoundMetrics(account,{project:catalog.roundProject,prefix:storage.prefix,scope:()=>storage.accountUid}):null;roundService=createRoundService(account,{enabled:true,metrics:account.roundMetrics});view.roundMetrics=available;}).catch(e=>{metricsGate=null;account.roundMetrics=null;view.roundMetrics=false;throw e;});}
+  if(metricsGate)await metricsGate;
   if(close&&roundService){try{await roundService.onAppStart();}catch(e){view.roundsNotice='Monatsabschluss nicht abgeschlossen · beim nächsten Start erneut versuchen';}}
  }
  async function rounds(){await setupRounds();if(!roundService)throw Error(view.roundsNotice||'Sammlerrunde nicht verfügbar');return roundService;}
- const roundStatus=async()=>{const r=await rounds();return r.status();},roundList=async p=>{const r=await rounds();return r.list(p);},roundJoin=async options=>{const r=await rounds();return r.join(options);},roundShare=async()=>{const r=await rounds();return r.share();},roundLeave=async()=>{const r=await rounds();return r.leave();};
+ const roundStatus=async()=>{const r=await rounds();return r.status();},roundList=async p=>{const r=await rounds();return r.list(p);},roundJoin=async options=>{const r=await rounds();return r.join(options);},roundShare=async kind=>{const r=await rounds();return r.share(kind);},roundLeave=async()=>{const r=await rounds();return r.leave();};
  const roundCached=()=>roundService?.cached()||null,roundScope=()=>{if(!roundService||account.auth.currentUser?.uid!==storage.accountUid)throw Error('Konto gewechselt');return roundService.scope();};
  const requireStorage=()=>{if(!usable)throw Error('Dauerhaftes Speichern ist gesperrt. Gastspielen bleibt möglich.');};
  function select(uid){io.setItem(selectedKey,uid);if(io.getItem(selectedKey)!==uid)throw Error('Kontowahl nicht dauerhaft gespeichert');}
@@ -61,7 +64,7 @@ export function createRuntime({storage,config}){
  async function refresh(){const user=account.auth.currentUser;view.signedIn=!!user;view.verified=user?.emailVerified===true;if(user?.emailVerified){await account.profile();await account.load();view.name=account.cache.meta.name;view.started=account.cache.meta.stage==='active';view.deletion=account.cache.meta.deletionRequested===true;view.deletionState=view.deletion?(await account.deletionRequestStatus()).state:null;view.welcome=view.started?await account.welcomeClaimed():false;}emit();return getState();}
  function wallet(){if(storage.accountUid&&account.cache?.data){storage.writeConfirmedWallet(account.cache.data.wallet);window.MCP?.v150?.refreshWallet?.();}}
  function localData(){return readGameRecords(storage.readProgressRecords());}
- async function installGame(resolver){catalog=resolver;if(!storage.accountUid||!account.auth.currentUser||view.deletion||account.live)return null;driver=(config.gifts===true?createCardGiftDriver:createGameDriver)({account,prefix:storage.prefix,scope:'mcp_account_v150:'+storage.accountUid+':',readLocal:localData,catalog});window.MCPGameRemote=driver;return driver;}
+ async function installGame(resolver){catalog=resolver;if(!storage.accountUid||!account.auth.currentUser||view.deletion||account.live)return null;driver=(config.gifts===true?createCardGiftDriver:createGameDriver)({account,prefix:storage.prefix,scope:'mcp_account_v150:'+storage.accountUid+':',readLocal:localData,catalog});window.MCPGameRemote=driver;await setupRounds(true);return driver;}
  function giftDriver(){const s=getState();if(config.gifts!==true||!s.selected||!s.verified||!s.started||s.deletion||!account.online||storage.prefix.includes('mcp_dev_v1:')||storage.prefix.includes('mcp_v150_stage:')&&account.production||!driver?.overview)throw Error('Schenken nur im verbundenen bestätigten Kontospiel');return driver;}
  const giftOverview=()=>giftDriver().overview(),giftPrepare=async options=>{const d=giftDriver();if(!getState().canWrite||window.MCPGameBoundary?.state().phase!=='idle')throw Error('Aktuellen Stand laden und Gerät übernehmen');await d.read();return d.prepareGift(options);};
  async function boot(){
@@ -83,7 +86,7 @@ export function createRuntime({storage,config}){
  async function startEmpty(){requireStorage();await refresh();await account.startEmpty();select(account.auth.currentUser.uid);location.reload();}
  async function openAccount(){requireStorage();await refresh();if(!view.started||view.deletion)throw Error('Kein freigegebener Kontospielstand');select(account.auth.currentUser.uid);location.reload();}
  async function takeOver(){await account.takeOver();if(storage.accountUid)location.reload();else await refresh();}
- async function logout(){roundService=null;roundGate=null;roundUid=null;account.roundsEnabled=false;await account.logout();io?.removeItem(selectedKey);view={...view,signedIn:false,selected:false,rounds:false,notice:'Abgemeldet.'};location.reload();}
+ async function logout(){account.roundMetrics=null;metricsGate=null;roundService=null;roundGate=null;roundUid=null;account.roundsEnabled=false;await account.logout();io?.removeItem(selectedKey);view={...view,signedIn:false,selected:false,rounds:false,notice:'Abgemeldet.'};location.reload();}
  async function claimWelcome(){if(window.MCPGameBoundary?.state().pending)throw Error('Zuerst ausstehende Speicherung klären');await account.claimWelcome();await refresh();wallet();}
  async function claimGift(){if(window.MCPGameBoundary?.state().pending)throw Error('Zuerst ausstehende Speicherung klären');await account.claimGift();await refresh();wallet();window.MCP?.v150?.refreshGift?.();}
  async function rename(name){await account.rename(name);await refresh();}
@@ -103,6 +106,6 @@ export function createRuntime({storage,config}){
  async function deletionStatus(){return account.deletionRequestStatus();}
  async function resolvePending(){await account.takeOver();if(!driver)await installGame(catalog);await window.MCPGameBoundary.resolve(driver);location.reload();}
  async function prepareAction(){if(!driver||!storage.accountUid)throw Error('Kontospielstand noch nicht geladen');const loaded=await account.load();if(account.status!=='Gespeichert'||loaded.meta.deletionRequested)throw Error('Nur Ansicht: Gerät zuerst übernehmen');await setupRounds();if(!account.live){await account.claimDaily();wallet();}}
- window.addEventListener('offline',()=>{account.offline(true).then(()=>{view.notice='Offline · Sammlung nur ansehen';emit();});});window.addEventListener('online',()=>{roundGate=null;account.offline(false).then(async()=>{try{await setupRounds();}catch{}view.notice='Verbindung wieder da · aktuellen Stand laden';emit();});});
+ window.addEventListener('offline',()=>{account.offline(true).then(()=>{view.notice='Offline · Sammlung nur ansehen';emit();});});window.addEventListener('online',()=>{roundGate=null;metricsGate=null;account.offline(false).then(async()=>{try{await setupRounds();}catch{}view.notice='Verbindung wieder da · aktuellen Stand laden';emit();});});
  return Object.freeze({state:getState,boot,signIn,sendVerification,checkVerification,resetPassword,startEmpty,openAccount,takeOver,logout,defer:logout,claimWelcome,claimGift,rename,inspectImport,importSelected,submitDeletion,deletionStatus,resolvePending,prepareAction,installGame,giftOverview,giftPrepare,personalConnect,setFavoritesConnect,sharedWishes,sharedAlbumList,sharedAlbum,roundStatus,roundList,roundJoin,roundShare,roundLeave,roundCached,roundScope});
 }

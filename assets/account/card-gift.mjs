@@ -31,7 +31,7 @@ export function createCardGiftDriver({account,scope,readLocal,catalog,prefix=''}
   if(sign<0&&n<2)throw Error('Letzte Kopie ist geschützt');if(!Number.isSafeInteger(n+sign))throw Error('Mengengrenze');inv.owned[d.inventoryId]=n+sign;
   const after=applyGameRecords(before,command.changes);if(!same(expected,after))throw Error('Genau eine Karte, sonst keine Bestands-/Walletänderung');
   const binding={uid,kind:'game-save',source:account.cache.meta.dataDigest,proof:await proof(command),units:0};
-  await account.commitGame(after,{operationId:command.id,expected:account.cache.meta,kind:'save',binding,cardGift:{kind:sign<0?'send':'accept',id:d.giftId,sender:d.sender,receiver:d.receiver,card,proof:binding.proof}});
+  await account.commitGame(after,{operationId:command.id,expected:account.cache.meta,kind:'save',binding,statsEvent:sign>0?{kind:command.kind}:undefined,cardGift:{kind:sign<0?'send':'accept',id:d.giftId,sender:d.sender,receiver:d.receiver,card,proof:binding.proof}});
   guard(account,uid,prefix);return{uid,operationId:command.id,committed:true};
  }
  async function resolve(command){guard(account,uid,prefix);return base.resolve(command);}
