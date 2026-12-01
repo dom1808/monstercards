@@ -1,6 +1,6 @@
-import {ALBUM_OPERATIONS,albumsOf,validateAlbums,applyAlbumOperation,attachAlbumPage,removeAlbumPage,touchAlbums} from './albums.mjs?mcp=5f35688994a9b0de0421';
+import {ALBUM_OPERATIONS,albumsOf,validateAlbums,applyAlbumOperation,attachAlbumPage,removeAlbumPage,touchAlbums} from './albums.mjs?mcp=4443cb952a659be46557';
 // Private view references only. No inventory, wallet, guest import or game journal writes.
-import {validateLists,parseLists,identity,canonical,operationDigest,LIMIT} from './personal-lists.mjs?mcp=5f35688994a9b0de0421';
+import {validateLists,parseLists,identity,canonical,operationDigest,LIMIT} from './personal-lists.mjs?mcp=4443cb952a659be46557';
 export {LIMIT};
 export const COLLECTION_KEY='mcp_personal_collection_v2',COLLECTION_META='mcp_personal_collection_sync_v2',COLLECTION_ORIGINAL='mcp_personal_collection_original_v2';
 const cp=x=>structuredClone(x),own=(o,k)=>Object.hasOwn(o,k),plain=x=>!!x&&typeof x==='object'&&!Array.isArray(x)&&Object.getPrototypeOf(x)===Object.prototype;

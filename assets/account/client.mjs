@@ -1,10 +1,10 @@
-import {prepareCardGift} from './card-gift.mjs?mcp=5f35688994a9b0de0421';
-import {berlinPeriod,serverPeriod} from './rounds.mjs?mcp=5f35688994a9b0de0421';
+import {prepareCardGift} from './card-gift.mjs?mcp=4443cb952a659be46557';
+import {berlinPeriod,serverPeriod} from './rounds.mjs?mcp=4443cb952a659be46557';
 import {initializeApp,deleteApp} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js';
 import {initializeAuth,inMemoryPersistence,indexedDBLocalPersistence,browserLocalPersistence,connectAuthEmulator,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,sendEmailVerification,sendPasswordResetEmail,reload,updateProfile,EmailAuthProvider,reauthenticateWithCredential} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
 import {initializeFirestore,memoryLocalCache,connectFirestoreEmulator,doc,getDocFromServer,runTransaction,disableNetwork,enableNetwork,onSnapshot,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
-import {EMPTY,PARTS,clone,encode,decode,summary,prepareImport} from './app-snapshot.mjs?mcp=5f35688994a9b0de0421';
-import {operationId as checkId,checkOperation,sameBinding,selectionDigest} from './operations.mjs?mcp=5f35688994a9b0de0421';
+import {EMPTY,PARTS,clone,encode,decode,summary,prepareImport} from './app-snapshot.mjs?mcp=4443cb952a659be46557';
+import {operationId as checkId,checkOperation,sameBinding,selectionDigest} from './operations.mjs?mcp=4443cb952a659be46557';
 
 export const PROJECT='demo-mcp-konto';
 const unique=()=>crypto.randomUUID().replaceAll('-','');
@@ -241,11 +241,11 @@ class AccountLabor {
         tx.set(this.#ref(uid,'private','proof'),{secret:lease.secret,epoch:m.epoch,revision:m.revision});
         if(initialize) tx.set(this.#ref(uid,'private','lease'),{secret:lease.secret,epoch:m.epoch});
         tx.set(opRef,{kind:action,revision:m.revision,digest:m.dataDigest,claimId,...(binding?{binding}: {})});if(monthRef)tx.set(monthRef,monthValue);if(writeGift)writeGift();if(writeStats)writeStats();
-        return {alreadyCommitted:false};
+        return {alreadyCommitted:false,...(statsEvent?{roundCheck:{schema:1,uid,operationId,revision:m.revision,kind:statsEvent.kind,status:writeStats?'checked':'deferred',reason:writeStats?'transaction-checked':'statistics-unavailable-or-disabled'}}:{})};
       });
       this.#lease=lease;this.persistDeviceLease();
       // Ausschließlich lokaler Fehler-Injektionspunkt, kein Live-Adapter.
-      if(afterCommit)await afterCommit();
+if(result.roundCheck){try{this.deviceStore?.setItem('mcp_round_check_v1:'+uid,JSON.stringify(result.roundCheck));}catch{}}if(afterCommit)await afterCommit();
       await this.load();return {...result,...(binding?{operation:{id:operationId,binding:clone(binding)}}:{})};
     } catch(err) {this.status=!this.online||err.code==='unavailable'?'Offline · nur Ansicht':'Speicherstatus unklar · neu laden';throw err;}
   }

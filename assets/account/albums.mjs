@@ -1,5 +1,5 @@
 // Optional grouping of the existing page graph. Read does not rewrite the legacy album.
-import {validateLists,canonical} from './personal-lists.mjs?mcp=5f35688994a9b0de0421';
+import {validateLists,canonical} from './personal-lists.mjs?mcp=4443cb952a659be46557';
 const cp=x=>structuredClone(x),plain=x=>!!x&&typeof x==='object'&&!Array.isArray(x),validId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(x),fail=m=>{throw Error(m+' · Original und Vormerkung bleiben erhalten');},keys=(x,allowed)=>{if(!plain(x)||Object.keys(x).some(k=>!allowed.includes(k)))fail('Unbekanntes Albumformat');};
 export const ALBUM_OPERATIONS=['album-add','album-title','album-delete','album-clear','album-order','page-order','album-cover','album-sharing'];
 export const albumsOf=x=>x.albums||[{id:'album-main',name:'Mein Sammelalbum',pages:x.pages.map(p=>p.id),cover:null,shared:false,revision:0}];

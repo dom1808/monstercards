@@ -1,16 +1,16 @@
-import {createRoundMetrics,metricsAvailable,reconciliationAvailable} from './round-stats.mjs?mcp=5f35688994a9b0de0421';
-import {createSetFavoritesController} from './set-favorites.mjs?mcp=5f35688994a9b0de0421';
-import {createSetFavoritesService} from './set-favorites-sync.mjs?mcp=5f35688994a9b0de0421';
-import {createCollectionController} from './collection-lists.mjs?mcp=5f35688994a9b0de0421';
-import {createCollectionService} from './collection-sync.mjs?mcp=5f35688994a9b0de0421';
-import {createCardGiftDriver} from './card-gift.mjs?mcp=5f35688994a9b0de0421';
-import {createPersonalService} from './personal-sync.mjs?mcp=5f35688994a9b0de0421';
-import {createPersonalController} from './personal-lists.mjs?mcp=5f35688994a9b0de0421';
-import {createIntegration} from './client.mjs?mcp=5f35688994a9b0de0421';
-import {createGameDriver,gameRecords,readGameRecords} from './game-driver.mjs?mcp=5f35688994a9b0de0421';
-import {clone,encode,canonical,summary} from './app-snapshot.mjs?mcp=5f35688994a9b0de0421';
+import {createRoundMetrics,metricsAvailable,reconciliationAvailable} from './round-stats.mjs?mcp=4443cb952a659be46557';
+import {createSetFavoritesController} from './set-favorites.mjs?mcp=4443cb952a659be46557';
+import {createSetFavoritesService} from './set-favorites-sync.mjs?mcp=4443cb952a659be46557';
+import {createCollectionController} from './collection-lists.mjs?mcp=4443cb952a659be46557';
+import {createCollectionService} from './collection-sync.mjs?mcp=4443cb952a659be46557';
+import {createCardGiftDriver} from './card-gift.mjs?mcp=4443cb952a659be46557';
+import {createPersonalService} from './personal-sync.mjs?mcp=4443cb952a659be46557';
+import {createPersonalController} from './personal-lists.mjs?mcp=4443cb952a659be46557';
+import {createIntegration} from './client.mjs?mcp=4443cb952a659be46557';
+import {createGameDriver,gameRecords,readGameRecords} from './game-driver.mjs?mcp=4443cb952a659be46557';
+import {clone,encode,canonical,summary} from './app-snapshot.mjs?mcp=4443cb952a659be46557';
 import {sendEmailVerification,reload} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
-import {createRoundService,roundAvailable} from './rounds.mjs?mcp=5f35688994a9b0de0421';
+import {createRoundService,roundAvailable} from './rounds.mjs?mcp=4443cb952a659be46557';
 export function createRuntime({storage,config}){
  if(document.documentElement.dataset.mcpBuild==='developer')throw Error('Dev-Spielstände sind von Konten ausgeschlossen');
  const io=storage.localStorage,selectedKey='mcp_account_selected_v150';let usable=false;try{io?.setItem('mcp_account_probe_v150','1');usable=io?.getItem('mcp_account_probe_v150')==='1';io?.removeItem('mcp_account_probe_v150');}catch{}
@@ -45,24 +45,26 @@ export function createRuntime({storage,config}){
  async function sharedAlbumList(owner){personalConnect();if(!collectionService)throw Error('Eigenes Konto zuerst verbinden');return collectionService.readSharedAlbums(owner);}
  async function sharedAlbum(owner,id){personalConnect();if(!collectionService)throw Error('Eigenes Konto zuerst verbinden');return collectionService.readSharedAlbum(owner,id);}
  async function sharedWishes(owner){personalConnect();if(!collectionService)throw Error('Wunschfreigaben benötigen ein bestätigtes eigenes Konto');return collectionService.readShared(owner);}
- async function setupRounds(close=false){
+ async function setupRounds(close=false,retryNegative=false){
   const uid=account.auth.currentUser?.uid;
   if(config.rounds!==true||account.live||!uid||storage.accountUid!==uid||!view.verified||!view.started||view.deletion){account.roundsEnabled=false;account.roundMetrics=null;metricsGate=null;roundService=null;view.rounds=false;view.roundMetrics=false;view.roundReconcile=false;view.roundsNotice='Die Sammlerrunde ist nur im bestätigten Kontospiel verfügbar.';return;}
   if(roundUid!==uid){roundUid=uid;roundGate=null;metricsGate=null;roundService=null;account.roundMetrics=null;account.roundsEnabled=false;view.roundMetrics=false;view.roundReconcile=false;}
+  if(retryNegative){await roundGate;if(metricsGate)await metricsGate;if(!view.rounds)roundGate=null;if(!view.roundMetrics||config.roundReconcile===true&&!view.roundReconcile)metricsGate=null;}
   if(!roundGate)roundGate=roundAvailable(account).then(enabled=>{if(account.auth.currentUser?.uid!==uid||storage.accountUid!==uid)throw Error('Konto gewechselt');account.roundsEnabled=enabled;view.rounds=enabled;view.roundsNotice=enabled?'':'Sammlerrunde noch nicht freigeschaltet. Packs funktionieren weiterhin; die Monatszählung beginnt mit der Freischaltung.';roundService=enabled?createRoundService(account,{enabled:true}):null;return enabled;}).catch(e=>{roundGate=null;account.roundsEnabled=false;view.rounds=false;view.roundsNotice='Sammlerrunde nicht erreichbar · erneut verbinden';throw e;});
   await roundGate;
   if(view.rounds&&config.roundStats===true&&catalog?.roundProject&&!storage.prefix.includes('mcp_dev_v1:')&&!(storage.prefix.includes('mcp_v150_stage:')&&account.production)&&!metricsGate){metricsGate=metricsAvailable(account).then(async available=>{const enabled=available&&config.roundReconcile===true?await reconciliationAvailable(account):false;if(account.auth.currentUser?.uid!==uid||storage.accountUid!==uid)throw Error('Konto gewechselt');account.roundMetrics=available?createRoundMetrics(account,{project:catalog.roundProject,prefix:storage.prefix,scope:()=>storage.accountUid,reconcile:enabled,idle:()=>{const s=window.MCPGameBoundary?.state();return!!s&&s.phase==='idle'&&!s.pending;}}):null;roundService=createRoundService(account,{enabled:true,metrics:account.roundMetrics});view.roundMetrics=available;view.roundReconcile=enabled;}).catch(e=>{metricsGate=null;account.roundMetrics=null;view.roundMetrics=false;view.roundReconcile=false;throw e;});}
   if(metricsGate)await metricsGate;
   if(close&&roundService){try{await roundService.onAppStart();}catch(e){view.roundsNotice='Monatsabschluss nicht abgeschlossen · beim nächsten Start erneut versuchen';}}
  }
- async function rounds(){await setupRounds();if(!roundService)throw Error(view.roundsNotice||'Sammlerrunde nicht verfügbar');return roundService;}
- const roundStatus=async()=>{if(!view.roundMetrics||config.roundReconcile===true&&!view.roundReconcile){roundGate=null;metricsGate=null;}const r=await rounds();return r.status();},roundList=async p=>{const r=await rounds();return r.list(p);},roundJoin=async options=>{const r=await rounds();return r.join(options);},roundShare=async kind=>{const r=await rounds();return r.share(kind);},roundLeave=async()=>{const r=await rounds();return r.leave();};
+ async function rounds(){await setupRounds(false,true);if(!roundService)throw Error(view.roundsNotice||'Sammlerrunde nicht verfügbar');return roundService;}
+ const roundStatus=async()=>{const r=await rounds();return r.status();},roundList=async p=>{const r=await rounds();return r.list(p);},roundJoin=async options=>{const r=await rounds();return r.join(options);},roundShare=async kind=>{const r=await rounds();return r.share(kind);},roundLeave=async()=>{const r=await rounds();return r.leave();};
  const roundPreviewReconciliation=async(key,options)=>{await setupRounds();if(!view.roundReconcile)throw Error('Abgleich noch nicht freigegeben');return account.roundMetrics.previewReconciliation(key,options);};
  const roundReconcile=async ticket=>{await setupRounds();if(!view.roundReconcile)throw Error('Abgleich noch nicht freigegeben');return account.roundMetrics.reconcileCompletion(ticket);};
  const roundCached=()=>roundService?.cached()||null,roundScope=()=>{if(!roundService||account.auth.currentUser?.uid!==storage.accountUid)throw Error('Konto gewechselt');return roundService.scope();};
  const requireStorage=()=>{if(!usable)throw Error('Dauerhaftes Speichern ist gesperrt. Gastspielen bleibt möglich.');};
  function select(uid){io.setItem(selectedKey,uid);if(io.getItem(selectedKey)!==uid)throw Error('Kontowahl nicht dauerhaft gespeichert');}
- function getState(){const user=account.auth.currentUser;return {multiAlbums:config.multiAlbums===true,...view,pendingImport:!!user&&!!io?.getItem('mcp_account_import_pending_v150:'+user.uid),hasProgress:account.cache?.meta.hasProgress,imported:account.cache?.meta.imported,signedIn:!!user,verified:user?.emailVerified===true,selected:!!storage.accountUid&&(!user||user.uid===storage.accountUid),canWrite:!!user&&user.uid===storage.accountUid&&account.status==='Gespeichert'&&account.online&&!view.deletion,name:account.cache?.meta.name||view.name};}
+ function lastRoundCheck(){const uid=account.auth.currentUser?.uid;if(!uid||storage.accountUid!==uid||storage.prefix.includes('mcp_dev_v1:')||storage.prefix.includes('mcp_v150_stage:'))return null;try{const v=JSON.parse(io?.getItem('mcp_round_check_v1:'+uid)||'null');return v?.schema===1&&v.uid===uid&&['checked','deferred'].includes(v.status)&&Number.isSafeInteger(v.revision)?{schema:1,uid,operationId:v.operationId,revision:v.revision,kind:v.kind,status:v.status,reason:v.reason}:null;}catch{return null;}}
+ function getState(){const user=account.auth.currentUser;return {roundCheck:lastRoundCheck(),multiAlbums:config.multiAlbums===true,...view,pendingImport:!!user&&!!io?.getItem('mcp_account_import_pending_v150:'+user.uid),hasProgress:account.cache?.meta.hasProgress,imported:account.cache?.meta.imported,signedIn:!!user,verified:user?.emailVerified===true,selected:!!storage.accountUid&&(!user||user.uid===storage.accountUid),canWrite:!!user&&user.uid===storage.accountUid&&account.status==='Gespeichert'&&account.online&&!view.deletion,name:account.cache?.meta.name||view.name};}
  async function refresh(){const user=account.auth.currentUser;view.signedIn=!!user;view.verified=user?.emailVerified===true;if(user?.emailVerified){await account.profile();await account.load();view.name=account.cache.meta.name;view.started=account.cache.meta.stage==='active';view.deletion=account.cache.meta.deletionRequested===true;view.deletionState=view.deletion?(await account.deletionRequestStatus()).state:null;view.welcome=view.started?await account.welcomeClaimed():false;}emit();return getState();}
  function wallet(){if(storage.accountUid&&account.cache?.data){storage.writeConfirmedWallet(account.cache.data.wallet);window.MCP?.v150?.refreshWallet?.();}}
  function localData(){return readGameRecords(storage.readProgressRecords());}
@@ -107,7 +109,7 @@ export function createRuntime({storage,config}){
  async function submitDeletion(password,confirmed){if(!confirmed)throw Error('Bitte die Folgen bestätigen');await account.submitDeletionRequest(password,'KONTOLÖSCHUNG BEANTRAGEN');await refresh();view.notice='Löschung angefragt · Bitte Betreiber kontaktieren. Abschluss über euren bestehenden privaten Kontakt.';emit();}
  async function deletionStatus(){return account.deletionRequestStatus();}
  async function resolvePending(){await account.takeOver();if(!driver)await installGame(catalog);await window.MCPGameBoundary.resolve(driver);location.reload();}
- async function prepareAction(){if(!driver||!storage.accountUid)throw Error('Kontospielstand noch nicht geladen');const loaded=await account.load();if(account.status!=='Gespeichert'||loaded.meta.deletionRequested)throw Error('Nur Ansicht: Gerät zuerst übernehmen');await setupRounds();if(!account.live){await account.claimDaily();wallet();}}
+ async function prepareAction(){if(!driver||!storage.accountUid)throw Error('Kontospielstand noch nicht geladen');const loaded=await account.load();if(account.status!=='Gespeichert'||loaded.meta.deletionRequested)throw Error('Nur Ansicht: Gerät zuerst übernehmen');await setupRounds(false,true);if(!account.live){await account.claimDaily();wallet();}}
  window.addEventListener('offline',()=>{account.offline(true).then(()=>{view.notice='Offline · Sammlung nur ansehen';emit();});});window.addEventListener('online',()=>{roundGate=null;metricsGate=null;account.offline(false).then(async()=>{try{await setupRounds();}catch{}view.notice='Verbindung wieder da · aktuellen Stand laden';emit();});});
  return Object.freeze({state:getState,boot,signIn,sendVerification,checkVerification,resetPassword,startEmpty,openAccount,takeOver,logout,defer:logout,claimWelcome,claimGift,rename,inspectImport,importSelected,submitDeletion,deletionStatus,resolvePending,prepareAction,installGame,giftOverview,giftPrepare,personalConnect,setFavoritesConnect,sharedWishes,sharedAlbumList,sharedAlbum,roundStatus,roundList,roundJoin,roundShare,roundLeave,roundCached,roundScope,roundPreviewReconciliation,roundReconcile});
 }
