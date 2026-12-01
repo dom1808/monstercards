@@ -1,5 +1,5 @@
 import {doc,getDocFromServer} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
-import {EMPTY,clone,encode,canonical,digest,validate} from './app-snapshot.mjs';
+import {EMPTY,clone,encode,canonical,digest,validate} from './app-snapshot.mjs?mcp=5f35688994a9b0de0421';
 const keyTarget=key=>{
  if(key==='mcp_save_v1')return ['mcp'];if(key==='mcp_tcg_save_v1')return ['pocket'];if(key==='mcp_live_save_v1')return ['live'];
  if(key==='mcp_lorcana_save_v1')return ['lorcana','lc1'];const lc=key.match(/^mcp_lorcana_(lc\d+)_save_v1$/);if(lc)return ['lorcana',lc[1]];

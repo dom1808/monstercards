@@ -1,6 +1,6 @@
 import {doc,getDocFromServer,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
-import {validateSetFavorites,applySetFavorite} from './set-favorites.mjs';
-import {operationDigest} from './personal-lists.mjs';
+import {validateSetFavorites,applySetFavorite} from './set-favorites.mjs?mcp=5f35688994a9b0de0421';
+import {operationDigest} from './personal-lists.mjs?mcp=5f35688994a9b0de0421';
 export function createSetFavoritesService(account,{selected=()=>null,prefix='',enabled=false}={}){
  const a=account,uid=a.auth.currentUser?.uid,root=a.production?['users',uid]:['integrationTests','v150','players',uid];
  const ref=()=>doc(a.db,...root,'preferences','setFavoritesV1'),receipt=id=>doc(a.db,...root,'setFavoriteOps',id),proof=()=>doc(a.db,...root,'private','setFavoritesWriter');

@@ -1,10 +1,10 @@
-import {prepareCardGift} from './card-gift.mjs';
-import {berlinPeriod,serverPeriod} from './rounds.mjs';
+import {prepareCardGift} from './card-gift.mjs?mcp=5f35688994a9b0de0421';
+import {berlinPeriod,serverPeriod} from './rounds.mjs?mcp=5f35688994a9b0de0421';
 import {initializeApp,deleteApp} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js';
 import {initializeAuth,inMemoryPersistence,indexedDBLocalPersistence,browserLocalPersistence,connectAuthEmulator,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,sendEmailVerification,sendPasswordResetEmail,reload,updateProfile,EmailAuthProvider,reauthenticateWithCredential} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
 import {initializeFirestore,memoryLocalCache,connectFirestoreEmulator,doc,getDocFromServer,runTransaction,disableNetwork,enableNetwork,onSnapshot,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
-import {EMPTY,PARTS,clone,encode,decode,summary,prepareImport} from './app-snapshot.mjs';
-import {operationId as checkId,checkOperation,sameBinding,selectionDigest} from './operations.mjs';
+import {EMPTY,PARTS,clone,encode,decode,summary,prepareImport} from './app-snapshot.mjs?mcp=5f35688994a9b0de0421';
+import {operationId as checkId,checkOperation,sameBinding,selectionDigest} from './operations.mjs?mcp=5f35688994a9b0de0421';
 
 export const PROJECT='demo-mcp-konto';
 const unique=()=>crypto.randomUUID().replaceAll('-','');

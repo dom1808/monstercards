@@ -1,5 +1,5 @@
 import {doc,getDocFromServer,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
-import {emptyLists,parseLists,validateLists,applyOperation,operationDigest,validateRemoved,applyCloudOperation,LIMIT} from './personal-lists.mjs';
+import {emptyLists,parseLists,validateLists,applyOperation,operationDigest,validateRemoved,applyCloudOperation,LIMIT} from './personal-lists.mjs?mcp=5f35688994a9b0de0421';
 export function createPersonalService(account,{selected=()=>null,prefix='',enabled=false}={}){
  const a=account,uid=a.auth.currentUser?.uid,root=a.production?['users',uid]:['integrationTests','v150','players',uid];
  function guard(){if(!enabled||!uid||a.auth.currentUser?.uid!==uid||selected()!==uid||!a.auth.currentUser.emailVerified||a.live||globalThis.document?.documentElement?.dataset?.mcpBuild==='developer'||prefix.includes('mcp_dev_v1:')||prefix.includes('mcp_v150_stage:')&&a.production||a.cache?.meta?.deletionRequested)throw Error('Kontolisten für diesen Speicher nicht freigegeben');if(!a.online)throw Error('Offline · Listenänderungen warten auf Verbindung');}

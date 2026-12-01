@@ -1,7 +1,7 @@
-import {ALBUM_OPERATIONS,albumsOf,albumShares,albumIndex,albumProjection,validateAlbumProjection} from './albums.mjs';
+import {ALBUM_OPERATIONS,albumsOf,albumShares,albumIndex,albumProjection,validateAlbumProjection} from './albums.mjs?mcp=5f35688994a9b0de0421';
 import {doc,getDocFromServer,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
-import {emptyLists,parseLists,validateRemoved,canonical,operationDigest} from './personal-lists.mjs';
-import {validateCollection,applyCollection,collectionFavorites,wishProjection,LIMIT} from './collection-lists.mjs';
+import {emptyLists,parseLists,validateRemoved,canonical,operationDigest} from './personal-lists.mjs?mcp=5f35688994a9b0de0421';
+import {validateCollection,applyCollection,collectionFavorites,wishProjection,LIMIT} from './collection-lists.mjs?mcp=5f35688994a9b0de0421';
 export function createCollectionService(account,{selected=()=>null,prefix='',enabled=false,albumsEnabled=false}={}){
  const a=account,uid=a.auth.currentUser?.uid,root=a.production?['users',uid]:['integrationTests','v150','players',uid],ref=()=>doc(a.db,...root,'preferences','personalCollectionV2'),legacy=()=>doc(a.db,...root,'preferences','personalAlbums'),receipt=id=>doc(a.db,...root,'personalCollectionOps',id),share=owner=>doc(a.db,...(a.production?['users',owner]:['integrationTests','v150','players',owner]),'sharedReferences','wishes');
  function guard(){if(!enabled||!uid||selected()!==uid||a.auth.currentUser?.uid!==uid||!a.auth.currentUser.emailVerified||a.live||a.cache?.meta?.deletionRequested||prefix.includes('mcp_dev_v1:')||prefix.includes('mcp_v150_stage:')&&a.production||globalThis.document?.documentElement?.dataset?.mcpBuild==='developer')throw Error('Sammlung für diesen Speicher gesperrt');if(!a.online)throw Error('Offline · Sammlung bleibt vorgemerkt');}
